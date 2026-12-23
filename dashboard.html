@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html" class="active"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Your fitness overview based on your saved records.</p>
+      </div>
+
+      <div class="card-grid">
+        <div class="card stat-card">
+          <div class="label">Current Weight</div>
+          <div class="value blue" id="kpi-current">— kg</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Starting Weight</div>
+          <div class="value" id="kpi-starting">— kg</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Total Workouts</div>
+          <div class="value green" id="kpi-workouts">—</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Average Calories / Day</div>
+          <div class="value" id="kpi-calories">— kcal</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Total Workout Volume</div>
+          <div class="value" id="kpi-volume">— kg</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Weight Change</div>
+          <div class="value" id="kpi-change">— kg</div>
+        </div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Weight Progression</h2>
+        <div class="chart-box"><canvas id="weightChart"></canvas></div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Workout Frequency (Last 8 Weeks)</h2>
+        <div class="chart-box"><canvas id="workoutChart"></canvas></div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Calorie Intake</h2>
+        <div class="chart-box"><canvas id="calorieChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Recent Activity</h2>
+        <div id="recent-activity" class="empty">No activity yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      const weights = Storage.get(KEYS.WEIGHT, []);
+      const workouts = Storage.get(KEYS.WORKOUTS, []);
+      const nutrition = Storage.get(KEYS.NUTRITION, []);
+
+      const sortedWeights = [...weights].sort((a,b) => new Date(a.date) - new Date(b.date));
+      const sortedWorkouts = [...workouts].sort((a,b) => new Date(a.date) - new Date(b.date));
+
+      if (sortedWeights.length) {
+        const first = Number(sortedWeights[0].weight);
+        const last  = Number(sortedWeights[sortedWeights.length - 1].weight);
+        document.getElementById('kpi-current').textContent = last.toFixed(1) + ' kg';
+        document.getElementById('kpi-starting').textContent = first.toFixed(1) + ' kg';
+        const change = last - first;
+        const el = document.getElementById('kpi-change');
+        el.textContent = (change >= 0 ? '+' : '') + change.toFixed(1) + ' kg';
+        el.classList.add(change >= 0 ? 'green' : 'blue');
+      }
+
+      document.getElementById('kpi-workouts').textContent = workouts.length;
+
+      if (nutrition.length) {
+        const avg = Stats.mean(nutrition.map(n => Number(n.calories) || 0));
+        document.getElementById('kpi-calories').textContent = Math.round(avg) + ' kcal';
+      }
+
+      if (workouts.length) {
+        const volume = workouts.reduce((s, w) =>
+          s + (Number(w.sets)||0) * (Number(w.reps)||0) * (Number(w.weight)||0), 0);
+        document.getElementById('kpi-volume').textContent =
+          Math.round(volume).toLocaleString() + ' kg';
+      }
+
+      if (sortedWeights.length) {
+        new Chart(document.getElementById('weightChart'), {
+          type: 'line',
+          data: {
+            labels: sortedWeights.map(w => formatDate(w.date)),
+            datasets: [{
+              label: 'Weight (kg)',
+              data: sortedWeights.map(w => Number(w.weight)),
+              borderColor: '#2563EB',
+              backgroundColor: 'rgba(37,99,235,.1)',
+              tension: 0.3, fill: true, pointRadius: 4
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      if (sortedWorkouts.length) {
+        const counts = {};
+        const now = new Date();
+        for (let i = 7; i >= 0; i--) {
+          const d = new Date(now);
+          d.setDate(d.getDate() - i * 7);
+          counts[d.toISOString().slice(0,10)] = 0;
+        }
+        sortedWorkouts.forEach(w => {
+          const wd = new Date(w.date);
+          const diffWeeks = Math.floor((now - wd) / (7 * 24 * 60 * 60 * 1000));
+          if (diffWeeks >= 0 && diffWeeks < 8) {
+            const key = new Date(now);
+            key.setDate(now.getDate() - diffWeeks * 7);
+            const k = key.toISOString().slice(0,10);
+            if (counts[k] !== undefined) counts[k]++;
+          }
+        });
+        new Chart(document.getElementById('workoutChart'), {
+          type: 'bar',
+          data: {
+            labels: Object.keys(counts).map(k => formatDate(k)),
+            datasets: [{ label: 'Workouts', data: Object.values(counts),
+                         backgroundColor: '#10B981', borderRadius: 6 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      if (nutrition.length) {
+        const byDate = {};
+        nutrition.forEach(n => {
+          byDate[n.date] = (byDate[n.date] || 0) + Number(n.calories || 0);
+        });
+        const dates = Object.keys(byDate).sort();
+        new Chart(document.getElementById('calorieChart'), {
+          type: 'bar',
+          data: {
+            labels: dates.map(d => formatDate(d)),
+            datasets: [{ label: 'Calories', data: dates.map(d => byDate[d]),
+                         backgroundColor: '#2563EB', borderRadius: 6 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      const activities = [];
+      sortedWeights.slice(-3).forEach(w =>
+        activities.push({ date: w.date, text: `⚖️ Weight logged: ${w.weight} kg` }));
+      sortedWorkouts.slice(-3).forEach(w =>
+        activities.push({ date: w.date, text: `🏋️ ${w.exercise} — ${w.sets}×${w.reps} @ ${w.weight} kg` }));
+      nutrition.slice(-3).forEach(n =>
+        activities.push({ date: n.date, text: `🥗 ${n.food} — ${n.calories} kcal` }));
+      activities.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+      const recentEl = document.getElementById('recent-activity');
+      if (activities.length) {
+        recentEl.classList.remove('empty');
+        recentEl.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Activity</th></tr></thead><tbody>' +
+          activities.slice(0, 6).map(a =>
+            `<tr><td>${formatDate(a.date)}</td><td>${a.text}</td></tr>`
+          ).join('') + '</tbody></table></div>';
+      }
+    })();
+  </script>
+</body>
+</html>

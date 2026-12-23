@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html" class="active"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Analytics</h1>
+        <p>Real statistics calculated from your saved records.</p>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:12px;">Weight Statistics</h2>
+        <div id="weight-stats" class="empty">No weight records yet.</div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:12px;">Workout Statistics</h2>
+        <div id="workout-stats" class="empty">No workout records yet.</div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Nutrition Statistics</h2>
+        <div id="nutrition-stats" class="empty">No nutrition records yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      function buildStatsTable(rows) {
+        return '<div class="table-wrap"><table><thead><tr><th>Measure</th><th>Value</th></tr></thead><tbody>' +
+          rows.map(r => `<tr><td>${r.label}</td><td>${r.value}</td></tr>`).join('') +
+          '</tbody></table></div>';
+      }
+
+      const weights = Storage.get(KEYS.WEIGHT, [])
+        .sort((a,b) => new Date(a.date) - new Date(b.date));
+      const wEl = document.getElementById('weight-stats');
+      if (weights.length) {
+        const vals = weights.map(w => Number(w.weight));
+        wEl.className = '';
+        wEl.innerHTML = buildStatsTable([
+          { label: 'Records',            value: vals.length },
+          { label: 'Mean',               value: Stats.mean(vals).toFixed(2) + ' kg' },
+          { label: 'Median',             value: Stats.median(vals).toFixed(2) + ' kg' },
+          { label: 'Mode',               value: Stats.mode(vals).toFixed(2) + ' kg' },
+          { label: 'Minimum',            value: Stats.min(vals).toFixed(2) + ' kg' },
+          { label: 'Maximum',            value: Stats.max(vals).toFixed(2) + ' kg' },
+          { label: 'Range',              value: Stats.range(vals).toFixed(2) + ' kg' },
+          { label: 'Standard Deviation', value: Stats.stdDev(vals).toFixed(2) + ' kg' },
+          { label: 'Variance',           value: Stats.variance(vals).toFixed(2) },
+          { label: 'Percentage Change',  value: Stats.percentChange(vals[0], vals[vals.length - 1]).toFixed(2) + ' %' }
+        ]);
+      }
+
+      const workouts = Storage.get(KEYS.WORKOUTS, []);
+      const wkEl = document.getElementById('workout-stats');
+      if (workouts.length) {
+        const volumes = workouts.map(w => w.sets * w.reps * w.weight);
+        const durations = workouts.map(w => Number(w.duration));
+        wkEl.className = '';
+        wkEl.innerHTML = buildStatsTable([
+          { label: 'Total Sessions',   value: workouts.length },
+          { label: 'Total Volume',     value: Math.round(volumes.reduce((a,b) => a + b, 0)).toLocaleString() + ' kg' },
+          { label: 'Mean Volume',      value: Stats.mean(volumes).toFixed(1) + ' kg' },
+          { label: 'Median Volume',    value: Stats.median(volumes).toFixed(1) + ' kg' },
+          { label: 'Max Volume',       value: Stats.max(volumes).toFixed(1) + ' kg' },
+          { label: 'Min Volume',       value: Stats.min(volumes).toFixed(1) + ' kg' },
+          { label: 'Mean Duration',    value: Stats.mean(durations).toFixed(1) + ' min' },
+          { label: 'Std Dev Duration', value: Stats.stdDev(durations).toFixed(1) + ' min' }
+        ]);
+      }
+
+      const nutrition = Storage.get(KEYS.NUTRITION, []);
+      const nEl = document.getElementById('nutrition-stats');
+      if (nutrition.length) {
+        const calories = nutrition.map(n => Number(n.calories) || 0);
+        const protein = nutrition.map(n => Number(n.protein) || 0);
+        const carbs = nutrition.map(n => Number(n.carbs) || 0);
+        const fats = nutrition.map(n => Number(n.fats) || 0);
+        nEl.className = '';
+        nEl.innerHTML = buildStatsTable([
+          { label: 'Entries',          value: nutrition.length },
+          { label: 'Mean Calories',    value: Stats.mean(calories).toFixed(1) + ' kcal' },
+          { label: 'Median Calories',  value: Stats.median(calories).toFixed(1) + ' kcal' },
+          { label: 'Max Calories',     value: Stats.max(calories).toFixed(1) + ' kcal' },
+          { label: 'Min Calories',     value: Stats.min(calories).toFixed(1) + ' kcal' },
+          { label: 'Std Dev Calories', value: Stats.stdDev(calories).toFixed(1) + ' kcal' },
+          { label: 'Mean Protein',     value: Stats.mean(protein).toFixed(1) + ' g' },
+          { label: 'Mean Carbs',       value: Stats.mean(carbs).toFixed(1) + ' g' },
+          { label: 'Mean Fats',        value: Stats.mean(fats).toFixed(1) + ' g' }
+        ]);
+      }
+    })();
+  </script>
+</body>
+</html>

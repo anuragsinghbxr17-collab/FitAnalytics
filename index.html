@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html" class="active"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Welcome to FitAnalytics</h1>
+        <p>Track your fitness, understand your progress with real data.</p>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:18px; margin-bottom:8px;">What is FitAnalytics?</h2>
+        <p style="color: var(--text-muted); font-size:14px;">
+          FitAnalytics is a beginner-friendly fitness analytics platform. Record
+          your body weight, workouts and nutrition — then view real statistics
+          and charts. All data is stored securely in your browser.
+        </p>
+      </div>
+
+      <div class="card-grid">
+        <div class="card stat-card">
+          <div class="label">Current Weight</div>
+          <div class="value blue" id="home-current-weight">— kg</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Total Workouts</div>
+          <div class="value green" id="home-total-workouts">—</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Average Calories</div>
+          <div class="value" id="home-avg-calories">— kcal</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Total Volume</div>
+          <div class="value" id="home-total-volume">— kg</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:18px; margin-bottom:12px;">Ready to start?</h2>
+        <p style="color: var(--text-muted); font-size:14px; margin-bottom:16px;">
+          Open the Weight Tracker to log your first record.
+        </p>
+        <a href="weight.html" class="btn btn-primary">Get Started</a>
+        <a href="dashboard.html" class="btn btn-outline" style="margin-left:8px;">Open Dashboard</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      const weights   = Storage.get(KEYS.WEIGHT, []);
+      const workouts  = Storage.get(KEYS.WORKOUTS, []);
+      const nutrition = Storage.get(KEYS.NUTRITION, []);
+
+      if (weights.length) {
+        const sorted = [...weights].sort((a,b) => new Date(a.date) - new Date(b.date));
+        const latest = sorted[sorted.length - 1];
+        document.getElementById('home-current-weight').textContent =
+          Number(latest.weight).toFixed(1) + ' kg';
+      }
+      document.getElementById('home-total-workouts').textContent = workouts.length;
+
+      if (nutrition.length) {
+        const avg = Stats.mean(nutrition.map(n => Number(n.calories) || 0));
+        document.getElementById('home-avg-calories').textContent =
+          Math.round(avg) + ' kcal';
+      }
+
+      if (workouts.length) {
+        const total = workouts.reduce((s, w) =>
+          s + (Number(w.sets)||0) * (Number(w.reps)||0) * (Number(w.weight)||0), 0);
+        document.getElementById('home-total-volume').textContent =
+          Math.round(total).toLocaleString() + ' kg';
+      }
+    })();
+  </script>
+</body>
+</html>

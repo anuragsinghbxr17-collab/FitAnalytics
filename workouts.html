@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Workout Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html" class="active"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Workout Tracker</h1>
+        <p>Log exercises and monitor your training volume.</p>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:12px;">Add Workout</h2>
+        <form id="workout-form" class="form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="w-date">Date</label>
+              <input type="date" id="w-date" required />
+            </div>
+            <div class="form-group">
+              <label for="w-exercise">Exercise Name</label>
+              <input type="text" id="w-exercise" placeholder="e.g. Bench Press" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="w-sets">Sets</label>
+              <input type="number" id="w-sets" min="1" max="50" required />
+            </div>
+            <div class="form-group">
+              <label for="w-reps">Repetitions</label>
+              <input type="number" id="w-reps" min="1" max="200" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="w-weight">Weight Lifted (kg)</label>
+              <input type="number" id="w-weight" step="0.5" min="0" max="1000" required />
+            </div>
+            <div class="form-group">
+              <label for="w-duration">Duration (minutes)</label>
+              <input type="number" id="w-duration" min="1" max="600" required />
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">Save Workout</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Exercise Volume</h2>
+        <div class="chart-box"><canvas id="workoutChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Workout History</h2>
+        <div id="workout-table" class="empty">No workouts yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      const form = document.getElementById('workout-form');
+      const dateInput = document.getElementById('w-date');
+      let chart = null;
+      dateInput.value = todayISO();
+
+      function render() {
+        const records = Storage.get(KEYS.WORKOUTS, [])
+          .sort((a,b) => new Date(a.date) - new Date(b.date));
+
+        const tableEl = document.getElementById('workout-table');
+        if (!records.length) {
+          tableEl.className = 'empty';
+          tableEl.textContent = 'No workouts yet.';
+        } else {
+          tableEl.className = '';
+          tableEl.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+            '<th>Date</th><th>Exercise</th><th>Sets</th><th>Reps</th>' +
+            '<th>Weight</th><th>Volume</th><th>Duration</th><th></th>' +
+            '</tr></thead><tbody>' +
+            records.map(r => {
+              const vol = r.sets * r.reps * r.weight;
+              return `<tr><td>${formatDate(r.date)}</td><td>${r.exercise}</td>` +
+                     `<td>${r.sets}</td><td>${r.reps}</td>` +
+                     `<td>${r.weight} kg</td><td>${vol.toLocaleString()} kg</td>` +
+                     `<td>${r.duration} min</td>` +
+                     `<td><button class="btn btn-danger btn-sm" onclick="deleteWorkout('${r.id}')">Delete</button></td></tr>`;
+            }).join('') + '</tbody></table></div>';
+        }
+
+        if (chart) chart.destroy();
+        if (records.length) {
+          const byExercise = {};
+          records.forEach(r => {
+            const v = r.sets * r.reps * r.weight;
+            byExercise[r.exercise] = (byExercise[r.exercise] || 0) + v;
+          });
+          chart = new Chart(document.getElementById('workoutChart'), {
+            type: 'bar',
+            data: {
+              labels: Object.keys(byExercise),
+              datasets: [{
+                label: 'Total Volume (kg)',
+                data: Object.values(byExercise),
+                backgroundColor: '#10B981', borderRadius: 6
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const records = Storage.get(KEYS.WORKOUTS, []);
+        records.push({
+          id: Date.now().toString(),
+          date: document.getElementById('w-date').value,
+          exercise: document.getElementById('w-exercise').value.trim(),
+          sets: parseInt(document.getElementById('w-sets').value),
+          reps: parseInt(document.getElementById('w-reps').value),
+          weight: parseFloat(document.getElementById('w-weight').value),
+          duration: parseInt(document.getElementById('w-duration').value)
+        });
+        Storage.set(KEYS.WORKOUTS, records);
+        form.reset();
+        dateInput.value = todayISO();
+        render();
+      });
+
+      window.deleteWorkout = function(id) {
+        let records = Storage.get(KEYS.WORKOUTS, []);
+        records = records.filter(r => r.id !== id);
+        Storage.set(KEYS.WORKOUTS, records);
+        render();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

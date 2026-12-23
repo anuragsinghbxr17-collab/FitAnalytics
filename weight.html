@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Weight Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html" class="active"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Weight Tracker</h1>
+        <p>Record your body weight and track your progress.</p>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:12px;">Add Weight Record</h2>
+        <form id="weight-form" class="form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="weight-date">Date</label>
+              <input type="date" id="weight-date" required />
+            </div>
+            <div class="form-group">
+              <label for="weight-value">Weight (kg)</label>
+              <input type="number" id="weight-value" step="0.1" min="1" max="500" required />
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">Save Record</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Weight Progress</h2>
+        <div class="chart-box"><canvas id="weightChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Weight History</h2>
+        <div id="weight-table" class="empty">No records yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      const form = document.getElementById('weight-form');
+      const dateInput = document.getElementById('weight-date');
+      const valueInput = document.getElementById('weight-value');
+      let chart = null;
+
+      dateInput.value = todayISO();
+
+      function render() {
+        const records = Storage.get(KEYS.WEIGHT, [])
+          .sort((a,b) => new Date(a.date) - new Date(b.date));
+
+        const tableEl = document.getElementById('weight-table');
+        if (!records.length) {
+          tableEl.className = 'empty';
+          tableEl.textContent = 'No records yet.';
+        } else {
+          tableEl.className = '';
+          tableEl.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+            '<th>Date</th><th>Weight (kg)</th><th>Actions</th></tr></thead><tbody>' +
+            records.map(r =>
+              `<tr><td>${formatDate(r.date)}</td><td>${Number(r.weight).toFixed(1)}</td>` +
+              `<td><button class="btn btn-danger btn-sm" onclick="deleteWeight('${r.id}')">Delete</button></td></tr>`
+            ).join('') + '</tbody></table></div>';
+        }
+
+        if (chart) chart.destroy();
+        if (records.length) {
+          chart = new Chart(document.getElementById('weightChart'), {
+            type: 'line',
+            data: {
+              labels: records.map(r => formatDate(r.date)),
+              datasets: [{
+                label: 'Weight (kg)',
+                data: records.map(r => Number(r.weight)),
+                borderColor: '#2563EB',
+                backgroundColor: 'rgba(37,99,235,.1)',
+                tension: 0.3, fill: true, pointRadius: 4
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const records = Storage.get(KEYS.WEIGHT, []);
+        records.push({
+          id: Date.now().toString(),
+          date: dateInput.value,
+          weight: parseFloat(valueInput.value)
+        });
+        Storage.set(KEYS.WEIGHT, records);
+        form.reset();
+        dateInput.value = todayISO();
+        render();
+      });
+
+      window.deleteWeight = function(id) {
+        let records = Storage.get(KEYS.WEIGHT, []);
+        records = records.filter(r => r.id !== id);
+        Storage.set(KEYS.WEIGHT, records);
+        render();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Reports</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html" class="active"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Reports &amp; Export</h1>
+        <p>Download your fitness data as CSV for backup or Python analysis.</p>
+      </div>
+
+      <div class="card-grid">
+        <div class="card">
+          <h2 style="font-size:16px; margin-bottom:8px;">Weight Records</h2>
+          <p style="color: var(--text-muted); font-size:14px; margin-bottom:12px;">
+            Export all weight entries as <code>weight.csv</code>.
+          </p>
+          <button class="btn btn-primary" onclick="exportWeight()">Export Weight CSV</button>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size:16px; margin-bottom:8px;">Workout Records</h2>
+          <p style="color: var(--text-muted); font-size:14px; margin-bottom:12px;">
+            Export all workouts as <code>workouts.csv</code>.
+          </p>
+          <button class="btn btn-primary" onclick="exportWorkouts()">Export Workouts CSV</button>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size:16px; margin-bottom:8px;">Nutrition Records</h2>
+          <p style="color: var(--text-muted); font-size:14px; margin-bottom:12px;">
+            Export all food entries as <code>nutrition.csv</code>.
+          </p>
+          <button class="btn btn-primary" onclick="exportNutrition()">Export Nutrition CSV</button>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size:16px; margin-bottom:8px;">Full Report</h2>
+          <p style="color: var(--text-muted); font-size:14px; margin-bottom:12px;">
+            Download a single text report with statistics from all data.
+          </p>
+          <button class="btn btn-outline" onclick="exportFullReport()">Download Full Report</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Summary</h2>
+        <div id="summary" class="empty">Loading...</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    function downloadFile(filename, content, type) {
+      const blob = new Blob([content], { type: type || 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function toCSV(rows, columns) {
+      if (!rows.length) return columns.join(',') + '\n';
+      const header = columns.join(',');
+      const lines = rows.map(r => columns.map(c => {
+        const v = r[c];
+        if (typeof v === 'string' && (v.includes(',') || v.includes('"'))) {
+          return '"' + v.replace(/"/g, '""') + '"';
+        }
+        return v ?? '';
+      }).join(','));
+      return [header, ...lines].join('\n');
+    }
+
+    function exportWeight() {
+      const records = Storage.get(KEYS.WEIGHT, []);
+      downloadFile('weight.csv', toCSV(records, ['id', 'date', 'weight']), 'text/csv');
+    }
+
+    function exportWorkouts() {
+      const records = Storage.get(KEYS.WORKOUTS, []);
+      downloadFile('workouts.csv',
+        toCSV(records, ['id', 'date', 'exercise', 'sets', 'reps', 'weight', 'duration']),
+        'text/csv');
+    }
+
+    function exportNutrition() {
+      const records = Storage.get(KEYS.NUTRITION, []);
+      downloadFile('nutrition.csv',
+        toCSV(records, ['id', 'date', 'food', 'meal', 'calories', 'protein', 'carbs', 'fats']),
+        'text/csv');
+    }
+
+    function exportFullReport() {
+      const weights = Storage.get(KEYS.WEIGHT, []);
+      const workouts = Storage.get(KEYS.WORKOUTS, []);
+      const nutrition = Storage.get(KEYS.NUTRITION, []);
+
+      const lines = [];
+      lines.push('========================================');
+      lines.push(' FITANALYTICS - FITNESS REPORT');
+      lines.push(' Generated: ' + new Date().toLocaleString());
+      lines.push('========================================');
+      lines.push('');
+
+      lines.push('WEIGHT');
+      lines.push('------');
+      if (weights.length) {
+        const vals = weights.map(w => Number(w.weight));
+        lines.push('Records: ' + vals.length);
+        lines.push('Mean: ' + Stats.mean(vals).toFixed(2) + ' kg');
+        lines.push('Median: ' + Stats.median(vals).toFixed(2) + ' kg');
+        lines.push('Min: ' + Stats.min(vals).toFixed(2) + ' kg');
+        lines.push('Max: ' + Stats.max(vals).toFixed(2) + ' kg');
+        lines.push('Std Dev: ' + Stats.stdDev(vals).toFixed(2) + ' kg');
+      } else {
+        lines.push('No weight records.');
+      }
+      lines.push('');
+
+      lines.push('WORKOUTS');
+      lines.push('--------');
+      lines.push('Total sessions: ' + workouts.length);
+      if (workouts.length) {
+        const volumes = workouts.map(w => w.sets * w.reps * w.weight);
+        lines.push('Total volume: ' + Math.round(volumes.reduce((a,b)=>a+b,0)) + ' kg');
+        lines.push('Mean volume: ' + Stats.mean(volumes).toFixed(1) + ' kg');
+      }
+      lines.push('');
+
+      lines.push('NUTRITION');
+      lines.push('---------');
+      lines.push('Entries: ' + nutrition.length);
+      if (nutrition.length) {
+        const cals = nutrition.map(n => Number(n.calories) || 0);
+        lines.push('Mean calories: ' + Stats.mean(cals).toFixed(1) + ' kcal');
+      }
+
+      downloadFile('fitanalytics-report.txt', lines.join('\n'), 'text/plain');
+    }
+
+    (function() {
+      const weights = Storage.get(KEYS.WEIGHT, []);
+      const workouts = Storage.get(KEYS.WORKOUTS, []);
+      const nutrition = Storage.get(KEYS.NUTRITION, []);
+
+      const el = document.getElementById('summary');
+      if (!weights.length && !workouts.length && !nutrition.length) {
+        el.textContent = 'No data to summarize yet. Add records on the tracker pages.';
+        return;
+      }
+      el.className = '';
+      el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Category</th><th>Records</th></tr></thead><tbody>' +
+        `<tr><td>Weight</td><td>${weights.length}</td></tr>` +
+        `<tr><td>Workouts</td><td>${workouts.length}</td></tr>` +
+        `<tr><td>Nutrition</td><td>${nutrition.length}</td></tr>` +
+        '</tbody></table></div>';
+    })();
+  </script>
+</body>
+</html>

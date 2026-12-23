@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitAnalytics — Nutrition Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="logo" />
+        <span>FitAnalytics</span>
+      </div>
+      <ul class="nav">
+        <li><a href="index.html"><span class="icon">🏠</span>Home</a></li>
+        <li><a href="dashboard.html"><span class="icon">📊</span>Dashboard</a></li>
+        <li><a href="weight.html"><span class="icon">⚖️</span>Weight</a></li>
+        <li><a href="workouts.html"><span class="icon">🏋️</span>Workouts</a></li>
+        <li><a href="nutrition.html" class="active"><span class="icon">🥗</span>Nutrition</a></li>
+        <li><a href="analytics.html"><span class="icon">📈</span>Analytics</a></li>
+        <li><a href="reports.html"><span class="icon">📄</span>Reports</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-header">
+        <h1>Nutrition Tracker</h1>
+        <p>Record meals and monitor calories and macronutrients.</p>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:12px;">Add Food Entry</h2>
+        <form id="nutrition-form" class="form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="n-date">Date</label>
+              <input type="date" id="n-date" required />
+            </div>
+            <div class="form-group">
+              <label for="n-food">Food Name</label>
+              <input type="text" id="n-food" placeholder="e.g. Chicken Rice" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="n-meal">Meal</label>
+              <select id="n-meal" required>
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Dinner">Dinner</option>
+                <option value="Snacks">Snacks</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="n-calories">Calories (kcal)</label>
+              <input type="number" id="n-calories" min="0" max="10000" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="n-protein">Protein (g)</label>
+              <input type="number" id="n-protein" step="0.1" min="0" required />
+            </div>
+            <div class="form-group">
+              <label for="n-carbs">Carbs (g)</label>
+              <input type="number" id="n-carbs" step="0.1" min="0" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="n-fats">Fats (g)</label>
+              <input type="number" id="n-fats" step="0.1" min="0" required />
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">Save Entry</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-grid">
+        <div class="card stat-card">
+          <div class="label">Today's Calories</div>
+          <div class="value blue" id="today-calories">0 kcal</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Today's Protein</div>
+          <div class="value green" id="today-protein">0 g</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Today's Carbs</div>
+          <div class="value" id="today-carbs">0 g</div>
+        </div>
+        <div class="card stat-card">
+          <div class="label">Today's Fats</div>
+          <div class="value" id="today-fats">0 g</div>
+        </div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Calorie Intake by Day</h2>
+        <div class="chart-box"><canvas id="calorieChart"></canvas></div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 style="font-size:16px; margin-bottom:4px;">Macronutrient Distribution</h2>
+        <div class="chart-box"><canvas id="macroChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-bottom:12px;">Nutrition History</h2>
+        <div id="nutrition-table" class="empty">No entries yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function() {
+      const form = document.getElementById('nutrition-form');
+      const dateInput = document.getElementById('n-date');
+      let calChart = null, macroChart = null;
+      dateInput.value = todayISO();
+
+      function sum(arr, key) {
+        return arr.reduce((s, r) => s + Number(r[key] || 0), 0);
+      }
+
+      function render() {
+        const records = Storage.get(KEYS.NUTRITION, [])
+          .sort((a,b) => new Date(a.date) - new Date(b.date));
+
+        const today = todayISO();
+        const todayRecords = records.filter(r => r.date === today);
+        document.getElementById('today-calories').textContent =
+          Math.round(sum(todayRecords, 'calories')) + ' kcal';
+        document.getElementById('today-protein').textContent =
+          sum(todayRecords, 'protein').toFixed(1) + ' g';
+        document.getElementById('today-carbs').textContent =
+          sum(todayRecords, 'carbs').toFixed(1) + ' g';
+        document.getElementById('today-fats').textContent =
+          sum(todayRecords, 'fats').toFixed(1) + ' g';
+
+        const tableEl = document.getElementById('nutrition-table');
+        if (!records.length) {
+          tableEl.className = 'empty';
+          tableEl.textContent = 'No entries yet.';
+        } else {
+          tableEl.className = '';
+          tableEl.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+            '<th>Date</th><th>Food</th><th>Meal</th><th>Calories</th>' +
+            '<th>Protein</th><th>Carbs</th><th>Fats</th><th></th>' +
+            '</tr></thead><tbody>' +
+            records.map(r =>
+              `<tr><td>${formatDate(r.date)}</td><td>${r.food}</td><td>${r.meal}</td>` +
+              `<td>${r.calories} kcal</td><td>${r.protein} g</td>` +
+              `<td>${r.carbs} g</td><td>${r.fats} g</td>` +
+              `<td><button class="btn btn-danger btn-sm" onclick="deleteNutrition('${r.id}')">Delete</button></td></tr>`
+            ).join('') + '</tbody></table></div>';
+        }
+
+        if (calChart) calChart.destroy();
+        if (macroChart) macroChart.destroy();
+
+        if (records.length) {
+          const byDate = {};
+          records.forEach(r => {
+            byDate[r.date] = (byDate[r.date] || 0) + Number(r.calories || 0);
+          });
+          const dates = Object.keys(byDate).sort();
+          calChart = new Chart(document.getElementById('calorieChart'), {
+            type: 'bar',
+            data: {
+              labels: dates.map(d => formatDate(d)),
+              datasets: [{
+                label: 'Calories (kcal)',
+                data: dates.map(d => byDate[d]),
+                backgroundColor: '#2563EB', borderRadius: 6
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+
+          macroChart = new Chart(document.getElementById('macroChart'), {
+            type: 'pie',
+            data: {
+              labels: ['Protein', 'Carbs', 'Fats'],
+              datasets: [{
+                data: [sum(records,'protein'), sum(records,'carbs'), sum(records,'fats')],
+                backgroundColor: ['#10B981', '#2563EB', '#F59E0B']
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const records = Storage.get(KEYS.NUTRITION, []);
+        records.push({
+          id: Date.now().toString(),
+          date: document.getElementById('n-date').value,
+          food: document.getElementById('n-food').value.trim(),
+          meal: document.getElementById('n-meal').value,
+          calories: parseFloat(document.getElementById('n-calories').value),
+          protein: parseFloat(document.getElementById('n-protein').value),
+          carbs: parseFloat(document.getElementById('n-carbs').value),
+          fats: parseFloat(document.getElementById('n-fats').value)
+        });
+        Storage.set(KEYS.NUTRITION, records);
+        form.reset();
+        dateInput.value = todayISO();
+        render();
+      });
+
+      window.deleteNutrition = function(id) {
+        let records = Storage.get(KEYS.NUTRITION, []);
+        records = records.filter(r => r.id !== id);
+        Storage.set(KEYS.NUTRITION, records);
+        render();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
